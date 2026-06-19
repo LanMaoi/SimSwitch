@@ -14,25 +14,36 @@ object NetworkController {
 
     private const val TAG = "NetworkController"
 
-    // ⚠️ 实测值：SIM1内地=3, SIM2香港=1（你的设备实测，subId可能随重启变化）
-    var simInnerSubId = 3   // 内地卡
-    var simOuterSubId = 1   // 香港卡
+    // ★ 改为配置「卡槽号」而非 subId
+    // 卡槽0 = SIM1(内地), 卡槽1 = SIM2(香港)
+    var innerSlot = 0   // 内地卡所在卡槽
+    var outerSlot = 1   // 香港卡所在卡槽
 
-    /** 切到"外"：关WiFi + 香港卡数据 */
+    /** 切到"外"：关WiFi + 香港卡(卡槽outerSlot) */
     fun switchToOuter(): Boolean {
         if (!ShizukuExecutor.isReady()) return false
+        val subId = SubSwitcher.getSubIdBySlot(outerSlot)
+        if (subId < 0) {
+            Log.e(TAG, "外: 卡槽$outerSlot 无有效subId")
+            return false
+        }
         ShizukuExecutor.exec("svc wifi disable")
-        val ok = SubSwitcher.setDefaultDataSubId(simOuterSubId)
-        Log.i(TAG, "切到外: wifi off, data=$simOuterSubId, ok=$ok")
+        val ok = SubSwitcher.setDefaultDataSubId(subId)
+        Log.i(TAG, "切到外: wifi off, slot=$outerSlot subId=$subId ok=$ok")
         return ok
     }
 
-    /** 切到"内"：开WiFi + 内地卡数据 */
+    /** 切到"内"：开WiFi + 内地卡(卡槽innerSlot) */
     fun switchToInner(): Boolean {
         if (!ShizukuExecutor.isReady()) return false
+        val subId = SubSwitcher.getSubIdBySlot(innerSlot)
+        if (subId < 0) {
+            Log.e(TAG, "内: 卡槽$innerSlot 无有效subId")
+            return false
+        }
         ShizukuExecutor.exec("svc wifi enable")
-        val ok = SubSwitcher.setDefaultDataSubId(simInnerSubId)
-        Log.i(TAG, "切到内: wifi on, data=$simInnerSubId, ok=$ok")
+        val ok = SubSwitcher.setDefaultDataSubId(subId)
+        Log.i(TAG, "切到内: wifi on, slot=$innerSlot subId=$subId ok=$ok")
         return ok
     }
 
@@ -40,4 +51,11 @@ object NetworkController {
     fun getActiveDataSubId(): Int = SubSwitcher.getActiveDataSubId()
     fun getWifiState(): String =
         ShizukuExecutor.exec("settings get global wifi_on").trim()
+
+    /** 调试：显示卡槽-subId映射 */
+    fun dumpSlotMapping(): String {
+        val s0 = SubSwitcher.getSubIdBySlot(0)
+        val s1 = SubSwitcher.getSubIdBySlot(1)
+        return "卡槽0 -> subId=$s0\n卡槽1 -> subId=$s1"
+    }
 }

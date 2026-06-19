@@ -119,11 +119,14 @@ class MainActivity : AppCompatActivity() {
         }
         Thread {
             val sb = StringBuilder()
+            sb.append("=== 卡槽-subId 自动识别 ===\n")
+            sb.append(NetworkController.dumpSlotMapping()).append("\n\n")
             sb.append("default subId = ").append(NetworkController.getCurrentDataSubId()).append("\n")
             sb.append("active  subId = ").append(NetworkController.getActiveDataSubId()).append("\n")
-            sb.append("wifi (1开0关) = ").append(NetworkController.getWifiState()).append("\n\n")
-            sb.append("内地配置=${NetworkController.simInnerSubId}  ")
-            sb.append("香港配置=${NetworkController.simOuterSubId}")
+            sb.append("wifi(1开0关)  = ").append(NetworkController.getWifiState()).append("\n\n")
+            sb.append("配置: 内地=卡槽${NetworkController.innerSlot}  ")
+            sb.append("香港=卡槽${NetworkController.outerSlot}")
+            Log.d("TEST", "$sb")
             runOnUiThread { statusText.text = sb.toString() }
         }.start()
     }
