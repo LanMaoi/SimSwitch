@@ -8,7 +8,7 @@ import java.io.InputStreamReader
 
 /**
  * 通过 Shizuku 以 shell 权限执行命令
- * 使用 Shizuku.newProcess 隐藏API
+ * 使用 Shizuku.newProcess 隐藏 API
  *
  * @author zzj
  * @date 2026/6/19
@@ -39,7 +39,7 @@ object ShizukuExecutor {
 
     /**
      * 执行 shell 命令，返回输出文本
-     * 通过反射调用 Shizuku.newProcess（隐藏API）
+     * 通过反射调用 Shizuku.newProcess（隐藏 API）
      */
     @Suppress("PrivateApi")
     fun exec(command: String): String {
@@ -70,4 +70,5 @@ object ShizukuExecutor {
             "ERROR: ${e.message}"
         }
     }
+
 }
