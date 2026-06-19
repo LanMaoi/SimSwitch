@@ -13,6 +13,10 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import rikka.shizuku.Shizuku
 
+/**
+ * @author zzj
+ * @date 2026/6/19
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
@@ -48,16 +52,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         Shizuku.addRequestPermissionResultListener(permissionListener)
-        ensureHiddenApiPolicy()
-    }
 
-    private fun ensureHiddenApiPolicy() {
-        Thread {
-            if (ShizukuExecutor.isReady()) {
-                val r = ShizukuExecutor.exec("settings put global hidden_api_policy 1")
-                Log.i("MainActivity", "hidden_api_policy set: $r")
-            }
-        }.start()
+        ensureHiddenApiPolicy()
     }
 
     override fun onResume() {
@@ -126,7 +122,6 @@ class MainActivity : AppCompatActivity() {
             sb.append("wifi(1开0关)  = ").append(NetworkController.getWifiState()).append("\n\n")
             sb.append("配置: 内地=卡槽${NetworkController.innerSlot}  ")
             sb.append("香港=卡槽${NetworkController.outerSlot}")
-            Log.d("TEST", "$sb")
             runOnUiThread { statusText.text = sb.toString() }
         }.start()
     }
@@ -134,8 +129,16 @@ class MainActivity : AppCompatActivity() {
     private fun refreshStatus() {
         val overlay = if (Settings.canDrawOverlays(this)) "✓" else "✗"
         val shizuku = if (ShizukuExecutor.isReady()) "✓" else "✗"
-        statusText.text = "悬浮窗权限: $overlay\nShizuku权限: $shizuku\n\n" +
-                "点击「查询信息」确认subId后，\n如需修改请在 NetworkController 中调整"
+        statusText.text = "悬浮窗权限: $overlay\nShizuku权限: $shizuku\n\n"
+    }
+
+    private fun ensureHiddenApiPolicy() {
+        Thread {
+            if (ShizukuExecutor.isReady()) {
+                val r = ShizukuExecutor.exec("settings put global hidden_api_policy 1")
+                Log.i("MainActivity", "hidden_api_policy set: $r")
+            }
+        }.start()
     }
 
     private fun toast(msg: String) =
