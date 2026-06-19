@@ -159,17 +159,22 @@ class FloatWindowService : Service() {
 
     private fun toggleMode() {
         isOuter = !isOuter
-        val ok = if (isOuter) NetworkController.switchToOuter()
-        else NetworkController.switchToInner()
-        if (!ok) {
-            // Shizuku 不可用，回滚状态
-            isOuter = !isOuter
-            modeText.text = "X"
-            return
-        }
-        // 切换后重置流量统计基准
-        TrafficMonitor.init()
-        updateUI()
+        // 立即给反馈
+        modeText.text = if (isOuter) "外…" else "内…"
+
+        Thread {
+            val ok = if (isOuter) NetworkController.switchToOuter()
+            else NetworkController.switchToInner()
+            handler.post {
+                if (!ok) {
+                    isOuter = !isOuter   // 失败回滚
+                    modeText.text = "X"
+                } else {
+                    TrafficMonitor.init()
+                    updateUI()
+                }
+            }
+        }.start()
     }
 
     private fun updateUI() {

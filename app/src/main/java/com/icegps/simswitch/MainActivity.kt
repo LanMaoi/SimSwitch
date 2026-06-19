@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -47,6 +48,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         Shizuku.addRequestPermissionResultListener(permissionListener)
+        ensureHiddenApiPolicy()
+    }
+
+    private fun ensureHiddenApiPolicy() {
+        Thread {
+            if (ShizukuExecutor.isReady()) {
+                val r = ShizukuExecutor.exec("settings put global hidden_api_policy 1")
+                Log.i("MainActivity", "hidden_api_policy set: $r")
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -104,17 +115,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun queryInfo() {
         if (!ShizukuExecutor.isReady()) {
-            toast("Shizuku 未就绪")
-            return
+            toast("Shizuku 未就绪"); return
         }
-        val sb = StringBuilder()
-        sb.append("=== 卡槽映射 ===\n")
-        sb.append(NetworkController.getSimInfo()).append("\n\n")
-        sb.append("=== 当前数据subId ===\n")
-        sb.append(NetworkController.getCurrentDataSubId()).append("\n\n")
-        sb.append("=== WiFi状态(1开0关) ===\n")
-        sb.append(NetworkController.getWifiState())
-        statusText.text = sb.toString()
+        Thread {
+            val sb = StringBuilder()
+            sb.append("default subId = ").append(NetworkController.getCurrentDataSubId()).append("\n")
+            sb.append("active  subId = ").append(NetworkController.getActiveDataSubId()).append("\n")
+            sb.append("wifi (1开0关) = ").append(NetworkController.getWifiState()).append("\n\n")
+            sb.append("内地配置=${NetworkController.simInnerSubId}  ")
+            sb.append("香港配置=${NetworkController.simOuterSubId}")
+            runOnUiThread { statusText.text = sb.toString() }
+        }.start()
     }
 
     private fun refreshStatus() {
