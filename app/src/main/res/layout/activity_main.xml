@@ -1,188 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F0F1A">
+    android:orientation="vertical"
+    android:padding="24dp">
 
-    <LinearLayout
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:text="Sim卡切换设置"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btn_overlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="24dp">
+        android:text="1. 授予悬浮窗权限" />
 
-        <!-- 标题 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:gravity="center"
-            android:text="SimSwitch"
-            android:textColor="#E94560"
-            android:textSize="32sp"
-            android:textStyle="bold" />
+    <Button
+        android:id="@+id/btn_shizuku"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="2. 授予 Shizuku 权限" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="32dp"
-            android:gravity="center"
-            android:text="网络切换悬浮窗工具"
-            android:textColor="#888888"
-            android:textSize="14sp" />
+    <Button
+        android:id="@+id/btn_query"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="查询SIM/WiFi信息" />
 
-        <!-- 权限状态卡片 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="权限状态"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+    <Button
+        android:id="@+id/btn_start"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="3. 启动悬浮窗" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:background="#1A1A2E"
-            android:orientation="vertical"
-            android:padding="16dp">
+    <TextView
+        android:id="@+id/tv_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:fontFamily="monospace"
+        android:text="状态加载中..."
+        android:textSize="14sp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="悬浮窗权限"
-                    android:textColor="#CCCCCC"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tv_overlay_status"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="检测中..."
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Shizuku 权限"
-                    android:textColor="#CCCCCC"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tv_shizuku_status"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="检测中..."
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- 整体状态 -->
-        <TextView
-            android:id="@+id/tv_overall_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:gravity="center"
-            android:text="检测权限中..."
-            android:textColor="#FF8C00"
-            android:textSize="13sp" />
-
-        <!-- 操作按钮 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="操作"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btn_overlay_perm"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="8dp"
-            android:backgroundTint="#1A1A2E"
-            android:text="申请悬浮窗权限"
-            android:textColor="#E94560" />
-
-        <Button
-            android:id="@+id/btn_shizuku_perm"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="8dp"
-            android:backgroundTint="#1A1A2E"
-            android:text="申请 Shizuku 权限"
-            android:textColor="#E94560" />
-
-        <Button
-            android:id="@+id/btn_sim_info"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="16dp"
-            android:backgroundTint="#1A1A2E"
-            android:text="查看 SIM 卡信息"
-            android:textColor="#AAAAAA" />
-
-        <Button
-            android:id="@+id/btn_start_float"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginBottom="8dp"
-            android:backgroundTint="#E94560"
-            android:enabled="false"
-            android:text="启动悬浮窗"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btn_stop_float"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="24dp"
-            android:backgroundTint="#333333"
-            android:text="停止悬浮窗"
-            android:textColor="#AAAAAA" />
-
-        <!-- 使用说明 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="使用说明"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:lineSpacingMultiplier="1.5"
-            android:text="1. 确保 Shizuku 已运行并授权\n2. 授予悬浮窗权限\n3. 点击「启动悬浮窗」\n4. 悬浮窗显示「内」= WiFi+SIM1模式\n5. 点击悬浮窗切换到「外」= SIM2模式\n6. 长按悬浮窗可拖动位置\n\n⚠️ 首次使用请点击「查看SIM卡信息」确认卡槽对应关系"
-            android:textColor="#888888"
-            android:textSize="13sp" />
-
-    </LinearLayout>
-
-</ScrollView>
+</LinearLayout>
