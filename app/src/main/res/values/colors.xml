@@ -7,14 +7,4 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-
-    <color name="bg_dark">#0F0F1A</color>
-    <color name="bg_card">#1A1A2E</color>
-    <color name="accent_red">#E94560</color>
-    <color name="accent_orange">#FF8C00</color>
-    <color name="text_white">#FFFFFF</color>
-    <color name="text_gray">#888888</color>
-    <color name="float_inner">#CC1A1A2E</color>
-    <color name="float_outer">#CCE94560</color>
-    <color name="float_switching">#CCFF8C00</color>
 </resources>

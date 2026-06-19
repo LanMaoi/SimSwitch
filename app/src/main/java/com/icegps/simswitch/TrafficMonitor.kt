@@ -64,4 +64,5 @@ object TrafficMonitor {
         b >= 1024 -> "%.0fKB".format(b / 1024f)
         else -> "${b}B"
     }
+
 }

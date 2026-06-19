@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import kotlin.math.abs
 
 /**
  * @author zzj
@@ -46,7 +47,7 @@ class FloatWindowService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "sim_switch_float"
-        private const val NOTI_ID = 1001
+        private const val NOTIFICATION_ID = 1001
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -81,11 +82,11 @@ class FloatWindowService : Service() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
-                NOTI_ID, notification,
+                NOTIFICATION_ID, notification,
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
-            startForeground(NOTI_ID, notification)
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
@@ -138,7 +139,7 @@ class FloatWindowService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (e.rawX - touchX).toInt()
                         val dy = (e.rawY - touchY).toInt()
-                        if (kotlin.math.abs(dx) > 10 || kotlin.math.abs(dy) > 10) {
+                        if (abs(dx) > 10 || abs(dy) > 10) {
                             moved = true
                             params.x = initialX + dx
                             params.y = initialY + dy
@@ -159,7 +160,6 @@ class FloatWindowService : Service() {
 
     private fun toggleMode() {
         isOuter = !isOuter
-        // 立即给反馈
         modeText.text = if (isOuter) "外…" else "内…"
 
         Thread {
@@ -167,7 +167,7 @@ class FloatWindowService : Service() {
             else NetworkController.switchToInner()
             handler.post {
                 if (!ok) {
-                    isOuter = !isOuter   // 失败回滚
+                    isOuter = !isOuter
                     modeText.text = "X"
                 } else {
                     TrafficMonitor.init()
@@ -197,4 +197,5 @@ class FloatWindowService : Service() {
             }
         }
     }
+
 }
