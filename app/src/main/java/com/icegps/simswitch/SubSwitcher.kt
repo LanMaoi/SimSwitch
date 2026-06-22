@@ -1,6 +1,7 @@
 package com.icegps.simswitch
 
 import android.os.IBinder
+import android.os.Parcel
 import android.util.Log
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
@@ -12,120 +13,127 @@ import rikka.shizuku.SystemServiceHelper
 object SubSwitcher {
 
     private const val TAG = "SubSwitcher"
+    private const val DESCRIPTOR = "com.android.internal.telephony.ISub"
 
-    private fun getISub(): Any? {
-        val raw: IBinder = SystemServiceHelper.getSystemService("isub") ?: return null
-        val binder = ShizukuBinderWrapper(raw)
+    private const val CODE_GET_DEFAULT = 32
+    private const val CODE_SET_DEFAULT = 33
+    private const val CODE_GET_ACTIVE = 46
+    private const val CODE_GET_SLOT = 5
+
+    private var dynGetDefault = -1
+    private var dynSetDefault = -1
+    private var dynGetActive = -1
+    private var dynGetSlot = -1
+
+    private fun readCode(name: String): Int = try {
         val stub = Class.forName("com.android.internal.telephony.ISub\$Stub")
-        return stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+        val f = stub.getDeclaredField("TRANSACTION_$name")
+        f.isAccessible = true
+        f.getInt(null)
+    } catch (e: Throwable) {
+        Log.w(TAG, "readCode($name) fail", e)
+        -1
     }
 
-    fun isMiui(): Boolean {
+    private fun ensureCodes() {
+        if (dynGetDefault < 0) dynGetDefault = readCode("getDefaultDataSubId")
+        if (dynSetDefault < 0) dynSetDefault = readCode("setDefaultDataSubId")
+        if (dynGetActive < 0) dynGetActive = readCode("getActiveDataSubscriptionId")
+        if (dynGetSlot < 0) dynGetSlot = readCode("getActiveSubscriptionInfoForSimSlotIndex")
+    }
+
+    private fun codeGetDefault() = dynGetDefault.takeIf { it > 0 } ?: CODE_GET_DEFAULT
+    private fun codeSetDefault() = dynSetDefault.takeIf { it > 0 } ?: CODE_SET_DEFAULT
+    private fun codeGetActive() = dynGetActive.takeIf { it > 0 } ?: CODE_GET_ACTIVE
+    private fun codeGetSlot() = dynGetSlot.takeIf { it > 0 } ?: CODE_GET_SLOT
+
+    private fun getWrappedBinder(): IBinder? {
+        val raw = SystemServiceHelper.getSystemService("isub") ?: return null
+        return ShizukuBinderWrapper(raw)
+    }
+
+    private inline fun transact(
+        code: Int,
+        crossinline writeData: Parcel.() -> Unit
+    ): Parcel? {
+        val binder = getWrappedBinder() ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
         return try {
-            val clazz = Class.forName("android.os.SystemProperties")
-            val get = clazz.getMethod("get", String::class.java, String::class.java)
-            val version = get.invoke(null, "ro.miui.ui.version.name", "") as String
-            version.isNotEmpty()
+            data.writeInterfaceToken(DESCRIPTOR)
+            data.writeData()
+            binder.transact(code, data, reply, 0)
+            reply.readException()
+            reply
         } catch (e: Throwable) {
-            false
+            Log.e(TAG, "transact(code=$code) fail", e)
+            reply.recycle()
+            null
+        } finally {
+            data.recycle()
         }
     }
 
-    /** 设置默认数据卡 */
-    fun setDefaultDataSubId(subId: Int): Boolean {
-        if (isMiui()) {
-            ShizukuExecutor.exec("svc data disable")
-            ShizukuExecutor.exec("settings put global multi_sim_data_call $subId")
-            Thread.sleep(300)
-            ShizukuExecutor.exec("svc data enable")
-            return true
-        } else {
-            return try {
-                val iSub = getISub() ?: return false
-                val iSubClass = Class.forName("com.android.internal.telephony.ISub")
-                val m = iSubClass.getMethod("setDefaultDataSubId", Int::class.javaPrimitiveType)
-                m.invoke(iSub, subId)
-                Log.i(TAG, "setDefaultDataSubId($subId) OK")
-                true
-            } catch (e: Throwable) {
-                Log.e(TAG, "setDefaultDataSubId fail", e)
-                false
-            }
-        }
-    }
-
-    /** 读取当前默认数据卡 subId */
     fun getDefaultDataSubId(): Int {
+        ensureCodes()
+        val reply = transact(codeGetDefault()) {} ?: return -1
         return try {
-            val iSub = getISub() ?: return -1
-            val m = Class.forName("com.android.internal.telephony.ISub")
-                .getMethod("getDefaultDataSubId")
-            (m.invoke(iSub) as? Int) ?: -1
-        } catch (e: Throwable) {
-            Log.e(TAG, "getDefaultDataSubId fail", e); -1
+            reply.readInt()
+        } finally {
+            reply.recycle()
         }
     }
 
-    /** 读取当前实际活跃数据卡 subId */
     fun getActiveDataSubId(): Int {
+        ensureCodes()
+        val reply = transact(codeGetActive()) {} ?: return -1
         return try {
-            val iSub = getISub() ?: return -1
-            val m = Class.forName("com.android.internal.telephony.ISub")
-                .getMethod("getActiveDataSubscriptionId")
-            (m.invoke(iSub) as? Int) ?: -1
-        } catch (e: Throwable) {
-            Log.e(TAG, "getActiveDataSubId fail", e); -1
+            reply.readInt()
+        } finally {
+            reply.recycle()
         }
     }
 
-    /**
-     * 根据卡槽号(slotIndex: 0或1)获取当前对应的 subId
-     * 返回 -1 表示该卡槽无卡或查询失败
-     */
+    fun setDefaultDataSubId(subId: Int): Boolean {
+        ensureCodes()
+        val reply = transact(codeSetDefault()) {
+            writeInt(subId)
+        } ?: return false
+        reply.recycle()
+        Log.i(TAG, "setDefaultDataSubId($subId) OK")
+        return true
+    }
+
     fun getSubIdBySlot(slotIndex: Int): Int {
-        return try {
-            val iSub = getISub() ?: return -1
-            val iSubClass = Class.forName("com.android.internal.telephony.ISub")
-            // getActiveSubscriptionInfoForSimSlotIndex(int slotIndex, String callingPackage, String callingFeatureId)
-            // 不同版本参数个数可能不同，做兼容
-            val info = invokeSubInfoForSlot(iSub, iSubClass, slotIndex) ?: return -1
-
-            // 从 SubscriptionInfo 反射取 getSubscriptionId()
-            val subId = info.javaClass.getMethod("getSubscriptionId").invoke(info) as Int
-            Log.i(TAG, "slot=$slotIndex -> subId=$subId")
-            subId
-        } catch (e: Throwable) {
-            Log.e(TAG, "getSubIdBySlot($slotIndex) fail", e)
-            -1
-        }
-    }
-
-    /** 兼容不同参数个数的 getActiveSubscriptionInfoForSimSlotIndex */
-    private fun invokeSubInfoForSlot(iSub: Any, iSubClass: Class<*>, slotIndex: Int): Any? {
+        ensureCodes()
         val pkg = "com.icegps.simswitch"
-        // 尝试常见的几种签名
-        val candidates = listOf(
-            // (int, String, String)
-            arrayOf<Class<*>>(Int::class.javaPrimitiveType!!, String::class.java, String::class.java)
-                    to arrayOf<Any?>(slotIndex, pkg, null),
-            // (int, String)
-            arrayOf<Class<*>>(Int::class.javaPrimitiveType!!, String::class.java)
-                    to arrayOf<Any?>(slotIndex, pkg),
-            // (int)
-            arrayOf<Class<*>>(Int::class.javaPrimitiveType!!)
-                    to arrayOf<Any?>(slotIndex)
-        )
-        for ((types, args) in candidates) {
-            try {
-                val m = iSubClass.getMethod("getActiveSubscriptionInfoForSimSlotIndex", *types)
-                return m.invoke(iSub, *args)
-            } catch (_: NoSuchMethodException) {
-                // 试下一个签名
-            } catch (e: Throwable) {
-                Log.e(TAG, "invokeSubInfoForSlot error", e)
+        var reply = transact(codeGetSlot()) {
+            writeInt(slotIndex)
+            writeString(pkg)
+            writeString(null)
+        }
+        if (reply == null) {
+            reply = transact(codeGetSlot()) {
+                writeInt(slotIndex)
+                writeString(pkg)
             }
         }
-        return null
+        if (reply == null) return -1
+        return try {
+            if (reply.readInt() == 0) return -1
+            // SubscriptionInfo 是公开类，CREATOR 不受限制
+            val subInfoClass = Class.forName("android.telephony.SubscriptionInfo")
+            val creator = subInfoClass.getField("CREATOR").get(null)
+            val info = creator.javaClass
+                .getMethod("createFromParcel", Parcel::class.java)
+                .invoke(creator, reply) ?: return -1
+            subInfoClass.getMethod("getSubscriptionId").invoke(info) as Int
+        } catch (e: Throwable) {
+            Log.e(TAG, "getSubIdBySlot parse fail", e)
+            -1
+        } finally {
+            reply.recycle()
+        }
     }
 
 }
