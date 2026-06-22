@@ -20,18 +20,37 @@ object SubSwitcher {
         return stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
     }
 
+    fun isMiui(): Boolean {
+        return try {
+            val clazz = Class.forName("android.os.SystemProperties")
+            val get = clazz.getMethod("get", String::class.java, String::class.java)
+            val version = get.invoke(null, "ro.miui.ui.version.name", "") as String
+            version.isNotEmpty()
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
     /** 设置默认数据卡 */
     fun setDefaultDataSubId(subId: Int): Boolean {
-        return try {
-            val iSub = getISub() ?: return false
-            val iSubClass = Class.forName("com.android.internal.telephony.ISub")
-            val m = iSubClass.getMethod("setDefaultDataSubId", Int::class.javaPrimitiveType)
-            m.invoke(iSub, subId)
-            Log.i(TAG, "setDefaultDataSubId($subId) OK")
-            true
-        } catch (e: Throwable) {
-            Log.e(TAG, "setDefaultDataSubId fail", e)
-            false
+        if (isMiui()) {
+            ShizukuExecutor.exec("svc data disable")
+            ShizukuExecutor.exec("settings put global multi_sim_data_call $subId")
+            Thread.sleep(300)
+            ShizukuExecutor.exec("svc data enable")
+            return true
+        } else {
+            return try {
+                val iSub = getISub() ?: return false
+                val iSubClass = Class.forName("com.android.internal.telephony.ISub")
+                val m = iSubClass.getMethod("setDefaultDataSubId", Int::class.javaPrimitiveType)
+                m.invoke(iSub, subId)
+                Log.i(TAG, "setDefaultDataSubId($subId) OK")
+                true
+            } catch (e: Throwable) {
+                Log.e(TAG, "setDefaultDataSubId fail", e)
+                false
+            }
         }
     }
 

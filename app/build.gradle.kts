@@ -23,6 +23,7 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = false
             optimization {
                 enable = false
             }
