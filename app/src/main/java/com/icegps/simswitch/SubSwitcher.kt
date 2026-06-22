@@ -15,37 +15,27 @@ object SubSwitcher {
     private const val TAG = "SubSwitcher"
     private const val DESCRIPTOR = "com.android.internal.telephony.ISub"
 
-    private const val CODE_GET_DEFAULT = 32
-    private const val CODE_SET_DEFAULT = 33
-    private const val CODE_GET_ACTIVE = 46
-    private const val CODE_GET_SLOT = 5
-
-    private var dynGetDefault = -1
-    private var dynSetDefault = -1
-    private var dynGetActive = -1
-    private var dynGetSlot = -1
-
-    private fun readCode(name: String): Int = try {
-        val stub = Class.forName("com.android.internal.telephony.ISub\$Stub")
-        val f = stub.getDeclaredField("TRANSACTION_$name")
-        f.isAccessible = true
-        f.getInt(null)
-    } catch (e: Throwable) {
-        Log.w(TAG, "readCode($name) fail", e)
-        -1
+    /** 启动时一次性读取所有 TRANSACTION_ code，之后全部走缓存 */
+    private val codes: Map<String, Int> by lazy {
+        try {
+            val stub = Class.forName("com.android.internal.telephony.ISub\$Stub")
+            stub.declaredFields
+                .filter { it.name.startsWith("TRANSACTION_") }
+                .associate { f ->
+                    f.isAccessible = true
+                    f.name.removePrefix("TRANSACTION_") to f.getInt(null)
+                }
+                .also { Log.d(TAG, "Loaded ${it.size} ISub transaction codes") }
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to load ISub transaction codes", e)
+            emptyMap()
+        }
     }
 
-    private fun ensureCodes() {
-        if (dynGetDefault < 0) dynGetDefault = readCode("getDefaultDataSubId")
-        if (dynSetDefault < 0) dynSetDefault = readCode("setDefaultDataSubId")
-        if (dynGetActive < 0) dynGetActive = readCode("getActiveDataSubscriptionId")
-        if (dynGetSlot < 0) dynGetSlot = readCode("getActiveSubscriptionInfoForSimSlotIndex")
-    }
-
-    private fun codeGetDefault() = dynGetDefault.takeIf { it > 0 } ?: CODE_GET_DEFAULT
-    private fun codeSetDefault() = dynSetDefault.takeIf { it > 0 } ?: CODE_SET_DEFAULT
-    private fun codeGetActive() = dynGetActive.takeIf { it > 0 } ?: CODE_GET_ACTIVE
-    private fun codeGetSlot() = dynGetSlot.takeIf { it > 0 } ?: CODE_GET_SLOT
+    private fun code(methodName: String): Int =
+        codes[methodName] ?: throw IllegalStateException(
+            "ISub transaction code not found: $methodName (loaded ${codes.size} codes)"
+        )
 
     private fun getWrappedBinder(): IBinder? {
         val raw = SystemServiceHelper.getSystemService("isub") ?: return null
@@ -56,7 +46,10 @@ object SubSwitcher {
         code: Int,
         crossinline writeData: Parcel.() -> Unit
     ): Parcel? {
-        val binder = getWrappedBinder() ?: return null
+        val binder = getWrappedBinder() ?: run {
+            Log.e(TAG, "transact: binder is null")
+            return null
+        }
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
@@ -74,9 +67,10 @@ object SubSwitcher {
         }
     }
 
+    // ── 公开 API ──────────────────────────────────────
+
     fun getDefaultDataSubId(): Int {
-        ensureCodes()
-        val reply = transact(codeGetDefault()) {} ?: return -1
+        val reply = transact(code("getDefaultDataSubId")) {} ?: return -1
         return try {
             reply.readInt()
         } finally {
@@ -85,8 +79,7 @@ object SubSwitcher {
     }
 
     fun getActiveDataSubId(): Int {
-        ensureCodes()
-        val reply = transact(codeGetActive()) {} ?: return -1
+        val reply = transact(code("getActiveDataSubscriptionId")) {} ?: return -1
         return try {
             reply.readInt()
         } finally {
@@ -95,8 +88,7 @@ object SubSwitcher {
     }
 
     fun setDefaultDataSubId(subId: Int): Boolean {
-        ensureCodes()
-        val reply = transact(codeSetDefault()) {
+        val reply = transact(code("setDefaultDataSubId")) {
             writeInt(subId)
         } ?: return false
         reply.recycle()
@@ -105,23 +97,18 @@ object SubSwitcher {
     }
 
     fun getSubIdBySlot(slotIndex: Int): Int {
-        ensureCodes()
+        val c = code("getActiveSubscriptionInfoForSimSlotIndex")
         val pkg = "com.icegps.simswitch"
-        var reply = transact(codeGetSlot()) {
-            writeInt(slotIndex)
-            writeString(pkg)
-            writeString(null)
-        }
-        if (reply == null) {
-            reply = transact(codeGetSlot()) {
-                writeInt(slotIndex)
-                writeString(pkg)
-            }
-        }
-        if (reply == null) return -1
+
+        // 兼容三种参数签名：(int,String,String) / (int,String) / (int)
+        val reply =
+            transact(c) { writeInt(slotIndex); writeString(pkg); writeString(null) }
+                ?: transact(c) { writeInt(slotIndex); writeString(pkg) }
+                ?: transact(c) { writeInt(slotIndex) }
+                ?: return -1
+
         return try {
             if (reply.readInt() == 0) return -1
-            // SubscriptionInfo 是公开类，CREATOR 不受限制
             val subInfoClass = Class.forName("android.telephony.SubscriptionInfo")
             val creator = subInfoClass.getField("CREATOR").get(null)
             val info = creator.javaClass
@@ -133,6 +120,25 @@ object SubSwitcher {
             -1
         } finally {
             reply.recycle()
+        }
+    }
+
+    // ── 诊断 ──────────────────────────────────────────
+
+    fun diagnose(): String {
+        val required = listOf(
+            "getDefaultDataSubId",
+            "setDefaultDataSubId",
+            "getActiveDataSubscriptionId",
+            "getActiveSubscriptionInfoForSimSlotIndex"
+        )
+        return buildString {
+            appendLine("=== SubSwitcher Diagnose ===")
+            appendLine("ISub total codes: ${codes.size}")
+            required.forEach { name ->
+                val c = codes[name]
+                appendLine("  $name = ${c ?: "❌ NOT FOUND"}")
+            }
         }
     }
 
