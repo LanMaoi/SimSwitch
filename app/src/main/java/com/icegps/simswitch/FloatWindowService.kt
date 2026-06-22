@@ -37,10 +37,14 @@ class FloatWindowService : Service() {
     private var isOuter = false
     private val handler = Handler(Looper.getMainLooper())
 
+    private var isDragging = false
+
     private val updateRunnable = object : Runnable {
         override fun run() {
-            speedText.text = TrafficMonitor.getRealtimeSpeed()
-            totalText.text = TrafficMonitor.getSessionTotal()
+            if (!isDragging) {
+                speedText.text = TrafficMonitor.getRealtimeSpeed()
+                totalText.text = TrafficMonitor.getSessionTotal()
+            }
             handler.postDelayed(this, 1500)
         }
     }
@@ -128,6 +132,7 @@ class FloatWindowService : Service() {
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        isDragging = false
                         initialX = params.x
                         initialY = params.y
                         touchX = e.rawX
@@ -141,6 +146,7 @@ class FloatWindowService : Service() {
                         val dy = (e.rawY - touchY).toInt()
                         if (abs(dx) > 10 || abs(dy) > 10) {
                             moved = true
+                            isDragging = true
                             params.x = initialX + dx
                             params.y = initialY + dy
                             windowManager.updateViewLayout(rootView, params)
@@ -149,6 +155,7 @@ class FloatWindowService : Service() {
                     }
 
                     MotionEvent.ACTION_UP -> {
+                        isDragging = false
                         if (!moved) toggleMode()
                         return true
                     }
